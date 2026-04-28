@@ -1,0 +1,28 @@
+real-estate-lead-system/
+├── package.json
+├── .env.example
+├── server.js
+├── src/
+│   ├── config/
+│   │   ├── config.js
+│   │   ├── logger.js
+│   │   └── database.js
+│   ├── services/
+│   │   ├── activityDetector.js
+│   │   ├── duplicateDetector.js
+│   │   └── leadProcessor.js
+│   ├── routes/
+│   │   ├── leads.js
+│   │   └── scrape.js
+│   ├── jobs/
+│   │   ├── scraper.js
+│   │   └── scriptrunner.js
+│   └── utils/
+│       └── helpers.js
+└── public/
+    ├── index.html
+    ├── css/
+    │   └── main.css
+    └── js/
+        ├── api.js
+        └── app.js

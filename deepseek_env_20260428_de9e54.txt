@@ -1,0 +1,30 @@
+# Server configuration
+PORT=3000
+NODE_ENV=development
+HOST=localhost
+
+# Database
+DB_PATH=./database/leads.db
+
+# Logging
+LOG_LEVEL=info
+LOG_FILE_PATH=./logs
+
+# Scraping
+SCRAPE_INTERVAL_MINUTES=30
+MAX_LEADS_PER_SCRAPE=100
+SCRAPE_TIMEOUT_MS=30000
+REQUEST_DELAY_MIN_MS=2000
+REQUEST_DELAY_MAX_MS=5000
+
+# Webhook (optional)
+WEBHOOK_URL=https://your-webhook.com/webhook
+WEBHOOK_ENABLED=false
+
+# OpenAI (optional)
+OPENAI_API_KEY=
+ENABLE_AI_SUMMARY=false
+
+# Rate limiting
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX_REQUESTS=100

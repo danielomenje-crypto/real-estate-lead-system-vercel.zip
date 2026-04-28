@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generate Real Estate Lead System Zip</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 2rem; background: #f0f2f5; }
+    button { background: #2c7da0; color: white; border: none; padding: 1rem 2rem; font-size: 1.2rem; border-radius: 30px; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+    button:active { transform: scale(0.97); }
+    .status { margin-top: 2rem; font-weight: bold; color: #155724; background: #d4edda; padding: 1rem; border-radius: 10px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <h1>📦 Real Estate Lead System</h1>
+  <p>Click the button below to generate and download the complete project zip file.</p>
+  <button id="downloadBtn">⬇ Download Project Zip</button>
+  <div id="status" class="status" style="display:none;">Generating... please wait</div>
+
+  <script>
+    document.getElementById('downloadBtn').addEventListener('click', async function() {
+      const statusDiv = document.getElementById('status');
+      statusDiv.style.display = 'inline-block';
+      statusDiv.innerText = '📦 Creating zip...';
+
+      const zip = new JSZip();
+
+      // ---------- Root files ----------
+      zip.file("package.json", `{
+  "name": "real-estate-lead-system",
+  "version": "2.0.0",
+  "description": "Professional Real Estate Lead Scraping & Management System",
+  "main": "server.js",
+  "type": "module",
+  "engines": { "node": ">=18.0.0" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "scrape": "node src/jobs/scriptrunner.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.6",
+    "axios": "^1.6.0",
+    "cheerio": "^1.0.0-rc.12",
+    "puppeteer": "^21.0.0",
+    "puppeteer-extra": "^3.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "node-cron": "^3.0.0",
+    "winston": "^3.11.0",
+    "helmet": "^7.1.0",
+    "express-rate-limit": "^7.1.5"
+  },
+  "devDependencies": { "nodemon": "^3.0.2" }
+}`);
+
+      zip.file(".env.example", `PORT=3000
+NODE_ENV=development
+HOST=localhost
+DB_PATH=./database/leads.db
+LOG_LEVEL=info
+LOG_FILE_PATH=./logs
+SCRAPE_INTERVAL_MINUTES=30
+MAX_LEADS_PER_SCRAPE=100
+SCRAPE_TIMEOUT_MS=30000
+REQUEST_DELAY_MIN_MS=2000
+REQUEST_DELAY_MAX_MS=5000
+WEBHOOK_URL=https://your-webhook.com/webhook
+WEBHOOK_ENABLED=false
+OPENAI_API_KEY=
+ENABLE_AI_SUMMARY=false
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX_REQUESTS=100`);
+
+      zip.file("server.js", `import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import config from './src/config/config.js';
+import logger from './src/config/logger.js';
+import './src/config/database.js';
+import leadsRoutes from './src/routes/leads.js';
+import scrapeRoutes from './src/routes/scrape.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const app = express();
+
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+});
+
+app.use('/api/leads', leadsRoutes);
+app.use('/api/scrape', scrapeRoutes);
+
+app.listen(config.port, () => {
+  logger.info(\`Server running on http://\${config.host}:\${config.port}\`);
+});`);
+
+      // ---------- src/config/ ----------
+      zip.folder("src/config").file("config.js", `import dotenv from 'dotenv';
+dotenv.config();
+export default {
+  port: process.env.PORT || 3000,
+  nodeEnv: process.env.NODE_ENV || 'development',
+  host: process.env.HOST || 'localhost',
+  database: { path: process.env.DB_PATH || './database/leads.db' },
+  logging: { level: process.env.LOG_LEVEL || 'info', filePath: process.env.LOG_FILE_PATH || './logs' },
+  scraping: {
+    intervalMinutes: parseInt(process.env.SCRAPE_INTERVAL_MINUTES) || 30,
+    maxLeadsPerScrape: parseInt(process.env.MAX_LEADS_PER_SCRAPE) || 100,
+    timeoutMs: parseInt(process.env.SCRAPE_TIMEOUT_MS) || 30000,
+    delayMin: parseInt(process.env.REQUEST_DELAY_MIN_MS) || 2000,
+    delayMax: parseInt(process.env.REQUEST_DELAY_MAX_MS) || 5000
+  },
+  webhook: { url: process.env.WEBHOOK_URL || '', enabled: process.env.WEBHOOK_ENABLED === 'true' },
+  openai: { apiKey: process.env.OPENAI_API_KEY || '', enabled: process.env.ENABLE_AI_SUMMARY === 'true' },
+  rateLimit: { windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000, maxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100 }
+};`);
+
+      zip.folder("src/config").file("logger.js", `import winston from 'winston';
+import path from 'path';
+import fs from 'fs';
+import config from './config.js';
+const logDir = config.logging.filePath;
+if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+const logger = winston.createLogger({
+  level: config.logging.level,
+  format: winston.format.combine(winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }), winston.format.errors({ stack: true }), winston.format.json()),
+  defaultMeta: { service: 'real-estate-lead-system' },
+  transports: [
+    new winston.transports.File({ filename: path.join(logDir, 'error.log'), level: 'error' }),
+    new winston.transports.File({ filename: path.join(logDir, 'combined.log') })
+  ]
+});
+if (config.nodeEnv !== 'production') {
+  logger.add(new winston.transports.Console({ format: winston.format.combine(winston.format.colorize(), winston.format.simple()) }));
+}
+export default logger;`);
+
+      zip.folder("src/config").file("database.js", `import sqlite3 from 'sqlite3';
+import path from 'path';
+import fs from 'fs';
+import config from './config.js';
+import logger from './logger.js';
+const dbDir = path.dirname(config.database.path);
+if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
+const db = new sqlite3.Database(config.database.path, (err) => {
+  if (err) logger.error('Database connection failed:', err.message);
+  else { logger.info('Connected to SQLite database'); initializeTables(); }
+});
+function initializeTables() {
+  const createTableSQL = \`CREATE TABLE IF NOT EXISTS leads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT, email TEXT UNIQUE, phone TEXT UNIQUE, city TEXT, state TEXT,
+    website TEXT UNIQUE, youtube_url TEXT, linkedin_url TEXT, instagram_url TEXT,
+    facebook_url TEXT, tiktok_url TEXT, source_url TEXT NOT NULL,
+    score REAL DEFAULT 0, activity_level TEXT DEFAULT 'INACTIVE',
+    summary TEXT, active_listings INTEGER DEFAULT 0,
+    last_activity_date DATETIME, website_last_updated DATETIME,
+    phone_verified BOOLEAN DEFAULT 0, email_verified BOOLEAN DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  )\`;
+  db.run(createTableSQL, (err) => {
+    if (err) logger.error('Failed to create leads table:', err.message);
+    else { logger.info('Leads table initialized'); createIndexes(); }
+  });
+}
+function createIndexes() {
+  const indexes = [
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_email ON leads(email) WHERE email IS NOT NULL',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_phone ON leads(phone) WHERE phone IS NOT NULL',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_website ON leads(website) WHERE website IS NOT NULL',
+    'CREATE INDEX IF NOT EXISTS idx_score ON leads(score)',
+    'CREATE INDEX IF NOT EXISTS idx_activity ON leads(activity_level)',
+    'CREATE INDEX IF NOT EXISTS idx_city ON leads(city)',
+    'CREATE INDEX IF NOT EXISTS idx_state ON leads(state)',
+    'CREATE INDEX IF NOT EXISTS idx_created ON leads(created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_name ON leads(name)'
+  ];
+  indexes.forEach(sql => db.run(sql, (err) => { if (err) logger.error('Failed to create index:', err.message); }));
+}
+export default db;`);
+
+      // ---------- src/services/ ----------
+      zip.folder("src/services").file("activityDetector.js", `export class ActivityDetector {
+  static detectActivity(lead) {
+    let score = 0;
+    const indicators = [];
+    if (lead.email && this.isRealEstateDomain(lead.email)) { score += 2; indicators.push('Real estate email domain'); }
+    if (lead.last_activity_date) {
+      const daysSince = this.daysSinceDate(lead.last_activity_date);
+      if (daysSince <= 7) { score += 3; indicators.push('Very recent activity (<7 days)'); }
+      else if (daysSince <= 30) { score += 2; indicators.push('Recent activity (<30 days)'); }
+      else if (daysSince <= 90) { score += 1; indicators.push('Moderate activity (<90 days)'); }
+    }
+    const socialLinks = [lead.youtube_url, lead.linkedin_url, lead.instagram_url, lead.facebook_url, lead.tiktok_url].filter(Boolean).length;
+    if (socialLinks >= 3) { score += 2; indicators.push('Strong social media presence'); }
+    else if (socialLinks >= 2) { score += 1.5; indicators.push('Multiple social media presence'); }
+    else if (socialLinks >= 1) { score += 0.5; indicators.push('Basic social media presence'); }
+    if (lead.active_listings && lead.active_listings > 0) { score += Math.min(lead.active_listings, 2); indicators.push(\`\${lead.active_listings} active listings\`); }
+    if (lead.website) { score += 1; indicators.push('Active website'); }
+    if (lead.website_last_updated) {
+      const daysSince = this.daysSinceDate(lead.website_last_updated);
+      if (daysSince <= 30) { score += 0.5; indicators.push('Recently updated website'); }
+    }
+    if (lead.phone_verified) { score += 0.5; indicators.push('Verified phone'); }
+    if (lead.email_verified) { score += 0.5; indicators.push('Verified email'); }
+    const finalScore = Math.min(score, 10);
+    return { score: parseFloat(finalScore.toFixed(1)), indicators, classification: this.classify(finalScore), confidence: (finalScore / 10).toFixed(2) };
+  }
+  static classify(score) { if (score >= 8) return 'VERY_ACTIVE'; if (score >= 6) return 'ACTIVE'; if (score >= 3) return 'MODERATE'; return 'INACTIVE'; }
+  static isRealEstateDomain(email) {
+    const domain = email.split('@')[1].toLowerCase();
+    const rePatterns = ['realtor.com', 'realty.com', 'kw.com', 'coldwellbanker.com', 'sothebys.com', 'realestate', 'remax', 'century21', 'zillow'];
+    return rePatterns.some(pattern => domain.includes(pattern));
+  }
+  static daysSinceDate(dateStr) { const date = new Date(dateStr); const now = new Date(); const diffTime = Math.abs(now - date); return Math.ceil(diffTime / (1000 * 60 * 60 * 24)); }
+}`);
+
+      zip.folder("src/services").file("duplicateDetector.js", `export class DuplicateDetector {
+  static async findDuplicate(newLead, existingLeads = []) {
+    const exact = this.findExactMatch(newLead, existingLeads);
+    if (exact) return { duplicate: exact, similarity: 1.0, method: 'exact' };
+    const fuzzy = this.findFuzzyMatch(newLead, existingLeads);
+    if (fuzzy) return fuzzy;
+    return null;
+  }
+  static findExactMatch(newLead, existingLeads) {
+    return existingLeads.find(existing => {
+      if (newLead.email && existing.email && newLead.email.toLowerCase() === existing.email.toLowerCase()) return true;
+      if (newLead.website && existing.website && this.normalizeUrl(newLead.website) === this.normalizeUrl(existing.website)) return true;
+      if (newLead.phone && existing.phone && this.normalizePhone(newLead.phone) === this.normalizePhone(existing.phone)) return true;
+      return false;
+    });
+  }
+  static findFuzzyMatch(newLead, existingLeads) {
+    const matches = existingLeads.map(existing => ({ lead: existing, score: this.calculateSimilarity(newLead, existing) })).filter(m => m.score > 0.75).sort((a,b) => b.score - a.score);
+    if (matches.length > 0) return { duplicate: matches[0].lead, similarity: matches[0].score, method: 'fuzzy' };
+    return null;
+  }
+  static calculateSimilarity(lead1, lead2) {
+    let matchScore = 0, totalCriteria = 0;
+    if (lead1.name && lead2.name) { totalCriteria++; matchScore += this.stringSimilarity(lead1.name.toLowerCase(), lead2.name.toLowerCase()); }
+    if (lead1.city && lead2.city && lead1.state && lead2.state) { totalCriteria++; if (lead1.city.toLowerCase() === lead2.city.toLowerCase() && lead1.state === lead2.state) matchScore += 1; }
+    if (lead1.email && lead2.email) { totalCriteria++; const d1 = lead1.email.split('@')[1]; const d2 = lead2.email.split('@')[1]; if (d1 === d2) matchScore += 0.7; }
+    if (lead1.phone && lead2.phone) { totalCriteria++; const p1 = this.normalizePhone(lead1.phone).substring(0,6); const p2 = this.normalizePhone(lead2.phone).substring(0,6); if (p1 === p2) matchScore += 0.6; }
+    if (lead1.website && lead2.website) { totalCriteria++; const w1 = this.extractDomain(lead1.website); const w2 = this.extractDomain(lead2.website); if (w1 && w2 && w1 === w2) matchScore += 1; }
+    return totalCriteria > 0 ? matchScore / totalCriteria : 0;
+  }
+  static stringSimilarity(s1, s2) { const longer = s1.length > s2.length ? s1 : s2; const shorter = s1.length > s2.length ? s2 : s1; const editDistance = this.levenshteinDistance(longer, shorter); return (longer.length - editDistance) / longer.length; }
+  static levenshteinDistance(s1, s2) { const m = s1.length, n = s2.length; const dp = Array(m+1).fill().map(() => Array(n+1).fill(0)); for (let i=0;i<=m;i++) dp[i][0]=i; for (let j=0;j<=n;j++) dp[0][j]=j; for (let i=1;i<=m;i++) for (let j=1;j<=n;j++) { if (s1[i-1]===s2[j-1]) dp[i][j]=dp[i-1][j-1]; else dp[i][j]=Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1])+1; } return dp[m][n]; }
+  static normalizeUrl(url) { try { const urlObj = new URL(url.startsWith('http') ? url : \`https://\${url}\`); return urlObj.hostname; } catch { return url.toLowerCase(); } }
+  static extractDomain(url) { try { const urlObj = new URL(url.startsWith('http') ? url : \`https://\${url}\`); return urlObj.hostname.replace(/^www\\./, ''); } catch { return null; } }
+  static normalizePhone(phone) { return phone.replace(/\\D/g, ''); }
+}`);
+
+      zip.folder("src/services").file("leadProcessor.js", `import db from '../config/database.js';
+import logger from '../config/logger.js';
+import { ActivityDetector } from './activityDetector.js';
+import { DuplicateDetector } from './duplicateDetector.js';
+export async function processNewLead(leadData) {
+  return new Promise((resolve, reject) => {
+    db.all(\`SELECT * FROM leads WHERE email = ? OR phone = ? OR website = ?\`, [leadData.email, leadData.phone, leadData.website], async (err, existing) => {
+      if (err) return reject(err);
+      const duplicate = await DuplicateDetector.findDuplicate(leadData, existing);
+      if (duplicate) { logger.info(\`Duplicate lead found: \${duplicate.method} match\`); return resolve({ status: 'duplicate', existing: duplicate.duplicate }); }
+      const activity = ActivityDetector.detectActivity(leadData);
+      const finalLead = { ...leadData, score: activity.score, activity_level: activity.classification, summary: activity.indicators.join(', ') };
+      const columns = Object.keys(finalLead);
+      const placeholders = columns.map(() => '?').join(',');
+      const values = columns.map(k => finalLead[k]);
+      db.run(\`INSERT INTO leads (\${columns.join(',')}) VALUES (\${placeholders})\`, values, function(err) {
+        if (err) return reject(err);
+        resolve({ status: 'new', id: this.lastID, lead: finalLead });
+      });
+    });
+  });
+}`);
+
+      // ---------- src/routes/ ----------
+      zip.folder("src/routes").file("leads.js", `import express from 'express';
+import db from '../config/database.js';
+import logger from '../config/logger.js';
+const router = express.Router();
+router.get('/', (req, res) => {
+  const { search, score, state, limit = 100 } = req.query;
+  let sql = \`SELECT * FROM leads WHERE 1=1\`;
+  const params = [];
+  if (search) { sql += \` AND (name LIKE ? OR email LIKE ? OR city LIKE ?)\`; params.push(\`%\${search}%\`, \`%\${search}%\`, \`%\${search}%\`); }
+  if (score) { sql += \` AND score >= ?\`; params.push(score); }
+  if (state) { sql += \` AND state = ?\`; params.push(state); }
+  sql += \` ORDER BY score DESC LIMIT ?\`; params.push(parseInt(limit));
+  db.all(sql, params, (err, rows) => { if (err) { logger.error('Error fetching leads:', err); return res.status(500).json({ error: err.message }); } res.json({ data: rows }); });
+});
+router.get('/stats', (req, res) => {
+  const queries = { total: \`SELECT COUNT(*) as count FROM leads\`, avgScore: \`SELECT AVG(score) as avg FROM leads\`, cities: \`SELECT COUNT(DISTINCT city) as count FROM leads WHERE city IS NOT NULL\`, last24Hours: \`SELECT COUNT(*) as count FROM leads WHERE created_at > datetime('now', '-1 day')\` };
+  Promise.all(Object.entries(queries).map(([key, sql]) => new Promise((resolve) => { db.get(sql, (err, row) => { resolve({ key, value: row ? Object.values(row)[0] : 0 }); }); }))).then(results => { const stats = {}; results.forEach(r => { stats[r.key] = r.value; }); res.json({ data: stats }); });
+});
+export default router;`);
+
+      zip.folder("src/routes").file("scrape.js", `import express from 'express';
+import { runScraper } from '../jobs/scraper.js';
+import logger from '../config/logger.js';
+const router = express.Router();
+router.post('/', async (req, res) => {
+  try { const result = await runScraper(); res.json({ success: true, results: result }); } 
+  catch (error) { logger.error('Scrape failed:', error); res.status(500).json({ error: error.message }); }
+});
+export default router;`);
+
+      // ---------- src/jobs/ ----------
+      zip.folder("src/jobs").file("scraper.js", `import axios from 'axios';
+import cheerio from 'cheerio';
+import { processNewLead } from '../services/leadProcessor.js';
+import logger from '../config/logger.js';
+import config from '../config/config.js';
+export async function runScraper() {
+  logger.info('Starting lead scrape...');
+  const mockLeads = [
+    { name: 'John Smith Realty', email: 'john@smithrealty.com', phone: '555-123-4567', city: 'Austin', state: 'TX', website: 'smithrealty.com', source_url: 'https://example.com/lead1', active_listings: 12, last_activity_date: new Date().toISOString() },
+    { name: 'Maria Garcia Homes', email: 'maria@garciahomes.com', phone: '555-987-6543', city: 'Miami', state: 'FL', website: 'garciahomes.com', source_url: 'https://example.com/lead2', active_listings: 5 }
+  ];
+  const saved = [];
+  for (const lead of mockLeads.slice(0, config.scraping.maxLeadsPerScrape)) {
+    try { const result = await processNewLead(lead); if (result.status === 'new') saved.push(result.lead); await new Promise(r => setTimeout(r, Math.random() * 2000 + 1000)); } 
+    catch (err) { logger.error(\`Failed to process lead \${lead.email}:\`, err); }
+  }
+  logger.info(\`Scrape completed: \${saved.length} new leads saved\`);
+  return { saved: saved.length, total: saved.length };
+}`);
+      zip.folder("src/jobs").file("scriptrunner.js", `import { runScraper } from './scraper.js';
+runScraper().then(() => { console.log('Scraping completed'); process.exit(0); }).catch(err => { console.error('Scraping failed:', err); process.exit(1); });`);
+
+      // ---------- public/ ----------
+      zip.folder("public").file("index.html", `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Real Estate Lead System</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"><link rel="stylesheet" href="/css/main.css"></head>
+<body><div class="container-fluid"><div class="row"><nav class="col-md-3 col-lg-2 d-md-block sidebar"><div class="sidebar-header"><h4><i class="bi bi-building"></i> LeadManager</h4></div><ul class="nav flex-column"><li class="nav-item"><a class="nav-link active" href="#" data-view="dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a></li><li class="nav-item"><a class="nav-link" href="#" data-view="leads"><i class="bi bi-people"></i> Leads</a></li><li class="nav-item"><a class="nav-link" href="#" data-view="analytics"><i class="bi bi-graph-up"></i> Analytics</a></li></ul><button class="btn btn-primary w-100 mt-3" id="scrapeBtn"><i class="bi bi-arrow-clockwise"></i> Scrape Now</button></nav><main class="col-md-9 ms-sm-auto col-lg-10 content"><div id="dashboardView" class="view-container"><h1>Dashboard</h1><div class="row" id="kpiCards"></div><div class="row mt-4"><div class="col-md-6"><div class="card"><div class="card-body"><h5 class="card-title">Recent Leads</h5><div id="recentLeads"></div></div></div></div><div class="col-md-6"><div class="card"><div class="card-body"><h5 class="card-title">Activity Distribution</h5><canvas id="activityChart"></canvas></div></div></div></div></div><div id="leadsView" class="view-container hidden"><h1>Lead Management</h1><div class="filters mb-3"><input type="text" id="searchInput" class="form-control" placeholder="Search by name or email..."><select id="scoreFilter" class="form-select mt-2"><option value="">All Scores</option><option value="8">8+ Stars</option><option value="6">6+ Stars</option></select><select id="stateFilter" class="form-select mt-2"><option value="">All States</option></select></div><table class="table table-striped"><thead><tr><th>Name</th><th>Email</th><th>Location</th><th>Score</th><th>Activity</th></tr></thead><tbody id="leadsBody"></tbody></table></div><div id="analyticsView" class="view-container hidden"><h1>Analytics</h1><div class="row" id="analyticsStats"></div></div></main></div></div><div id="toastContainer"></div><div id="loadingModal" class="modal hidden"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script><script src="/js/api.js"></script><script src="/js/app.js"></script></body></html>`);
+
+      zip.folder("public/css").file("main.css", `:root{--primary:#6d7eab;--secondary:#76baa2;--accent:#f5576c;--success:#43a97b;--danger:#ff6bbd;--bg:#f8f9fc;--text:#1a1a23;--border:#e2e8f0}*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Inter',Avenir Next,Helvetica Neue,sans-serif;background:var(--bg);color:var(--text)}.sidebar{background:white;border-right:1px solid var(--border);padding:20px;position:fixed;top:0;left:0;height:100vh;overflow-y:auto}.sidebar-header h4{background:linear-gradient(135deg,var(--primary),var(--secondary));-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;margin-bottom:30px}.nav-link{color:var(--text);border-radius:8px;transition:all 0.3s}.nav-link:hover,.nav-link.active{background:var(--bg);color:var(--primary);font-weight:600}.content{margin-left:280px;padding:40px;min-height:100vh}.view-container{animation:fadeIn 0.3s ease}.hidden{display:none}@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}.kpi-card{background:white;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,0.1);border:1px solid var(--border)}.kpi-value{font-size:2.2rem;font-weight:700;color:var(--primary)}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.btn-primary{background:linear-gradient(135deg,var(--primary),var(--secondary));border:none;font-weight:600}.btn-primary:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(102,126,234,0.3)}#toastContainer{position:fixed;top:20px;right:20px;z-index:1000}.toast{background:white;border-left:4px solid var(--primary);padding:12px 20px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15);margin-bottom:10px;animation:slideIn 0.3s ease}@keyframes slideIn{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}.modal.hidden{display:none}.modal{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:1050}@media (max-width:768px){.sidebar{width:250px}.content{margin-left:0;padding:20px}}`);
+
+      zip.folder("public/js").file("api.js", `const api = {
+  async request(endpoint, options = {}) {
+    const response = await fetch(\`/api\${endpoint}\`, { headers: { 'Content-Type': 'application/json' }, ...options });
+    if (!response.ok) throw new Error(\`API Error: \${response.statusText}\`);
+    return response.json();
+  },
+  getLeads(filters = {}) { const params = new URLSearchParams(filters); return this.request(\`/leads?\${params}\`).then(res => res.data || []); },
+  getStats() { return this.request('/leads/stats').then(res => res.data || {}); },
+  triggerScrape() { return this.request('/scrape', { method: 'POST' }).then(res => res.results); }
+};`);
+
+      zip.folder("public/js").file("app.js", `const app = {
+  state: { leads: [], currentView: 'dashboard', chart: null },
+  async init() { this.setupEventListeners(); await this.loadDashboard(); },
+  setupEventListeners() {
+    document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', (e) => { e.preventDefault(); this.setActiveView(btn.dataset.view); }));
+    document.getElementById('scrapeBtn')?.addEventListener('click', () => this.runScrape());
+    document.getElementById('searchInput')?.addEventListener('input', () => this.filterLeads());
+    document.getElementById('scoreFilter')?.addEventListener('change', () => this.filterLeads());
+  },
+  async loadDashboard() {
+    try { this.showLoading(true); const stats = await api.getStats(); this.renderKPIs(stats); const leads = await api.getLeads({ limit: 10 }); this.renderRecentLeads(leads); this.renderActivityChart(leads); this.state.leads = await api.getLeads(); this.populateStateFilter(); }
+    catch(e) { this.showToast('Failed to load dashboard', 'error'); } finally { this.showLoading(false); }
+  },
+  renderKPIs(stats) { const c = document.getElementById('kpiCards'); if(c) c.innerHTML = \`<div class="col-md-4"><div class="kpi-card"><div class="kpi-value">\${stats.total||0}</div><div class="kpi-label">Total Leads</div></div></div><div class="col-md-4"><div class="kpi-card"><div class="kpi-value">\${(stats.avgScore||0).toFixed(1)}</div><div class="kpi-label">Avg Score</div></div></div><div class="col-md-4"><div class="kpi-card"><div class="kpi-value">\${stats.cities||0}</div><div class="kpi-label">Cities</div></div></div>\`; },
+  renderRecentLeads(leads) { const c = document.getElementById('recentLeads'); if(!c) return; if(!leads.length) { c.innerHTML='<p>No leads yet</p>'; return; } c.innerHTML = \`<ul class="list-group">\${leads.map(l=>\`<li class="list-group-item">\${l.name||'Unknown'} - Score: \${l.score||0}</li>\`).join('')}</ul>\`; },
+  renderActivityChart(leads) { const ctx = document.getElementById('activityChart')?.getContext('2d'); if(!ctx) return; const counts={VERY_ACTIVE:0,ACTIVE:0,MODERATE:0,INACTIVE:0}; leads.forEach(l=>counts[l.activity_level]=(counts[l.activity_level]||0)+1); if(this.chart) this.chart.destroy(); this.chart = new Chart(ctx,{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#6d7eab','#76baa2','#f5576c','#e2e8f0']}]}}); },
+  async setActiveView(view) { this.state.currentView=view; document.querySelectorAll('.view-container').forEach(el=>el.classList.add('hidden')); document.getElementById(\`\${view}View\`)?.classList.remove('hidden'); document.querySelectorAll('[data-view]').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===view)); if(view==='leads') await this.loadLeadsTable(); if(view==='analytics') await this.loadAnalytics(); },
+  async loadLeadsTable() { const leads = await api.getLeads(); this.state.leads = leads; this.renderLeadsTable(leads); },
+  renderLeadsTable(leads) { const tbody = document.getElementById('leadsBody'); if(!tbody) return; if(!leads.length) { tbody.innerHTML='<tr><td colspan="6" class="text-center">No leads found</td></tr>'; return; } tbody.innerHTML = leads.map(lead => \`<tr><td>\${lead.name||'N/A'}</td><td>\${lead.email||'N/A'}</td><td>\${lead.city||''} \${lead.state||''}</td><td><span class="badge bg-primary">\${lead.score||0}/10</span></td><td>\${lead.activity_level||'INACTIVE'}</td></tr>\`).join(''); },
+  filterLeads() { const search = document.getElementById('searchInput')?.value.toLowerCase()||''; const score = parseInt(document.getElementById('scoreFilter')?.value)||0; const filtered = this.state.leads.filter(lead => (lead.name?.toLowerCase().includes(search)||lead.email?.toLowerCase().includes(search)) && (!score||lead.score>=score)); this.renderLeadsTable(filtered); },
+  populateStateFilter() { const states = [...new Set(this.state.leads.map(l=>l.state).filter(Boolean))]; const select = document.getElementById('stateFilter'); if(select) states.forEach(s=>{ const opt=document.createElement('option'); opt.value=s; opt.textContent=s; select.appendChild(opt); }); },
+  async runScrape() { try { this.showLoading(true,'Scraping leads...'); const result = await api.triggerScrape(); this.showToast(\`Scrape complete: \${result.saved} new leads\`,'success'); await this.loadDashboard(); if(this.state.currentView==='leads') await this.loadLeadsTable(); } catch(e) { this.showToast('Scrape failed','error'); } finally { this.showLoading(false); } },
+  async loadAnalytics() { const stats = await api.getStats(); const container = document.getElementById('analyticsStats'); if(container) container.innerHTML = \`<div class="col-md-4"><div class="kpi-card"><div class="kpi-value">\${stats.total||0}</div><div class="kpi-label">Total Leads</div></div></div><div class="col-md-4"><div class="kpi-card"><div class="kpi-value">\${stats.cities||0}</div><div class="kpi-label">Unique Cities</div></div></div><div class="col-md-4"><div class="kpi-card"><div class="kpi-value">\${stats.last24Hours||0}</div><div class="kpi-label">Last 24h</div></div></div>\`; },
+  showToast(msg,type='info') { const c=document.getElementById('toastContainer'); const t=document.createElement('div'); t.className=\`toast alert alert-\${type==='error'?'danger':type}\`; t.textContent=msg; c.appendChild(t); setTimeout(()=>t.remove(),3000); },
+  showLoading(show) { const modal = document.getElementById('loadingModal'); if(modal) modal.classList.toggle('hidden',!show); }
+};
+document.addEventListener('DOMContentLoaded',()=>app.init());`);
+
+      // generate zip and trigger download
+      const content = await zip.generateAsync({ type: "blob" });
+      saveAs(content, "real-estate-lead-system.zip");
+      statusDiv.innerText = "✅ Download complete! Check your Downloads folder.";
+      setTimeout(() => { statusDiv.style.display = 'none'; }, 4000);
+    });
+  </script>
+</body>
+</html>
